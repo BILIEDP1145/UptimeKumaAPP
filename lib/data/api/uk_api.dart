@@ -124,7 +124,16 @@ class UkApi {
       if (value is num) uptime[key.toString()] = value.toDouble();
     });
 
-    final incidentRaw = configJson['incident'];
+    // 2.5.x renamed the single `incident` object to an `incidents` array.
+    // Reading only the old key silently dropped every announcement.
+    final incidentsField = configJson['incidents'];
+    final incidentRaw = configJson['incident'] ??
+        (incidentsField is List && incidentsField.isNotEmpty
+            ? incidentsField.firstWhere(
+                (i) => i is Map && numOrNull(i['pin']) == 1,
+                orElse: () => incidentsField.first,
+              )
+            : null);
     final maintRaw = (configJson['maintenanceList'] as List?) ?? const [];
 
     return StatusSnapshot(

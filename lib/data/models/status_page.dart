@@ -32,6 +32,21 @@ enum MonitorStatus {
 }
 
 /// One heartbeat sample.
+/// Reads a JSON number that Kuma may have serialised as a string.
+///
+/// Since 2.5.x the status page emits `certExpiryDaysRemaining: ""` (and other
+/// numbers as strings) when a value is unknown. A bare `as num` cast threw
+/// `type 'String' is not a subtype of type 'num?'` and killed the whole page.
+num? numOrNull(dynamic value) {
+  if (value is num) return value;
+  if (value is String) {
+    final text = value.trim();
+    if (text.isEmpty) return null;
+    return num.tryParse(text);
+  }
+  return null;
+}
+
 class Heartbeat {
   const Heartbeat({
     required this.status,
@@ -47,10 +62,10 @@ class Heartbeat {
 
   factory Heartbeat.fromJson(Map<String, dynamic> json) {
     return Heartbeat(
-      status: MonitorStatus.fromCode((json['status'] as num?)?.toInt()),
+      status: MonitorStatus.fromCode(numOrNull(json['status'])?.toInt()),
       time: parseKumaTime(json['time'] as String?),
       msg: (json['msg'] as String?) ?? '',
-      ping: (json['ping'] as num?)?.toDouble(),
+      ping: numOrNull(json['ping'])?.toDouble(),
     );
   }
 
@@ -110,11 +125,11 @@ class Monitor {
 
   factory Monitor.fromJson(Map<String, dynamic> json) {
     return Monitor(
-      id: (json['id'] as num).toInt(),
+      id: numOrNull(json['id'])?.toInt() ?? 0,
       name: (json['name'] as String?) ?? '—',
       type: (json['type'] as String?) ?? 'http',
-      sendUrl: ((json['sendUrl'] as num?)?.toInt() ?? 0) == 1,
-      certExpiryDays: (json['certExpiryDaysRemaining'] as num?)?.toInt(),
+      sendUrl: (numOrNull(json['sendUrl'])?.toInt() ?? 0) == 1,
+      certExpiryDays: numOrNull(json['certExpiryDaysRemaining'])?.toInt(),
       certValid: json['validCert'] as bool?,
     );
   }
@@ -132,7 +147,7 @@ class MonitorGroup {
   factory MonitorGroup.fromJson(Map<String, dynamic> json) {
     final list = (json['monitorList'] as List?) ?? const [];
     return MonitorGroup(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: numOrNull(json['id'])?.toInt() ?? 0,
       name: (json['name'] as String?) ?? 'Group',
       monitors: list
           .whereType<Map<String, dynamic>>()
@@ -201,12 +216,12 @@ class Incident {
 
   factory Incident.fromJson(Map<String, dynamic> json) {
     return Incident(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: numOrNull(json['id'])?.toInt() ?? 0,
       title: (json['title'] as String?) ?? '',
       content: (json['content'] as String?) ?? '',
       style: (json['style'] as String?) ?? 'info',
       createdDate: Heartbeat.parseKumaTime(json['createdDate'] as String?),
-      pinned: (json['pin'] as num?)?.toInt() == 1,
+      pinned: numOrNull(json['pin'])?.toInt() == 1,
     );
   }
 }
@@ -233,7 +248,7 @@ class MaintenanceWindow {
 
   factory MaintenanceWindow.fromJson(Map<String, dynamic> json) {
     return MaintenanceWindow(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: numOrNull(json['id'])?.toInt() ?? 0,
       title: (json['title'] as String?) ?? '',
       description: (json['description'] as String?) ?? '',
       startDate: Heartbeat.parseKumaTime(json['start_date'] as String? ?? json['startDate'] as String?),
@@ -464,7 +479,7 @@ class StatusSnapshot {
         );
       }),
       uptime: uptimeJson.map(
-        (k, v) => MapEntry(k.toString(), (v as num).toDouble()),
+        (k, v) => MapEntry(k.toString(), numOrNull(v)?.toDouble() ?? 0),
       ),
       incident: incidentJson is Map
           ? Incident.fromJson(incidentJson.cast<String, dynamic>())
