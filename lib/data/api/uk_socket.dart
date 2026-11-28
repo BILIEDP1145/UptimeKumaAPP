@@ -89,7 +89,15 @@ class UkSocket {
     });
     socket.onError((err) {
       if (!ready.isCompleted) {
-        ready.completeError(UkSocketException('Connection failed: $err'));
+        // The URL and the proxy hint matter: "not upgraded to websocket" is
+        // almost always a reverse proxy / CDN that strips the Upgrade headers,
+        // not something the app can fix on its own.
+        ready.completeError(UkSocketException(
+          'Handshake failed: $err\n'
+          'target: $baseUrl\n'
+          'If the instance sits behind a proxy or CDN, it must forward '
+          'Connection/Upgrade so WebSocket can be established.',
+        ));
       }
     });
 

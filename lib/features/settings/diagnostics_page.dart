@@ -11,6 +11,7 @@ import '../../core/widgets/app_card.dart';
 import '../../data/api/uk_api.dart';
 import '../../data/cache/cache_store.dart';
 import '../../data/cache/image_cache.dart';
+import '../../data/api/uk_socket.dart';
 import '../../data/net/uk_http.dart';
 import '../../services/notification_service.dart';
 import '../../state/app_state.dart';
@@ -109,6 +110,27 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
         add(_Check(server.name, 'error: $e', ok: false));
       } finally {
         api.dispose();
+      }
+    }
+
+    // --- socket.io handshake (management instances only) ---
+    for (final server in app.servers.where((s) => s.isManage)) {
+      final socket = UkSocket(
+        baseUrl: server.baseUrl,
+        userAgent: app.userAgent,
+      );
+      final watch = Stopwatch()..start();
+      try {
+        await socket.connect(timeout: const Duration(seconds: 8));
+        add(_Check(
+          'Socket · ${server.name}',
+          'handshake OK · ${watch.elapsedMilliseconds} ms',
+        ));
+      } catch (e) {
+        final text = e.toString().replaceFirst('UkSocketException: ', '');
+        add(_Check('Socket · ${server.name}', text, ok: false));
+      } finally {
+        socket.dispose();
       }
     }
 
